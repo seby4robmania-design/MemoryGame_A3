@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lost in the Maze</title>
+
+  <!--
+    Lost in the Maze Game
+    Order of this file: fonts (Google Fonts) first, then the styles, then the script.
+  -->
+
+  <!-- Two game fonts from Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet" />
+
+  <style>
+    /*
+       STYLES
+       Colours are kept in simple variables rn
+     */
+    :root {
+      --gold: #f4b740;        /* the torch-fire accent colour used for a lot of the bottons and things i want to highlight*/
+      --gold-dark: #2a1d05;   /* dark text that sits on the gold and provides good contrast */
+      --panel: rgba(8, 12, 18, 0.78);  /* dark box background that is behind text */
+      --white: #f4f7ff;
+    }
+
+    /* Remove default page margins */
+    html, body { margin: 0; padding: 0; height: 100%; }
+
+    /* The whole game sits on the dungeon image.
+       The colour #16323a is a fallback in case the image does not load. */
+    .game-screen {
+      min-height: 100vh;
+      background: #16323a url('images/dungeon.jpg') center / cover no-repeat;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      box-sizing: border-box;
+      font-family: 'VT323', monospace;  /* readable pixel font for body text */
+    }
+
+    /* A vertical stack that centres all the content */
+    .center-column {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 16px;
+      width: 100%;
+      max-width: 460px;
+      text-align: center;
+    }
+
+    /* A dark box behind text (this is the "figure/ground" idea -
+       text is much easier to read when lifted off the busy image). */
+    .panel {
+      background: var(--panel);
+      color: var(--white);
+      padding: 10px 18px;
+      border-radius: 8px;
+    }
+
+    /* The big game title */
+    .title {
+      font-family: 'Press Start 2P', monospace;
+      font-size: clamp(18px, 5vw, 30px);
+      line-height: 1.5;
+      padding: 16px 22px;
+    }
+    /* A smaller title used on the inner screens */
+    .title.small-title { font-size: clamp(14px, 4vw, 20px); }
+
+    .subtitle { font-size: 24px; }
+    .subtitle.small { font-size: 20px; opacity: 0.9; }
+
+    /* Instruction text: an old-style ITALIC font so the player can
+       tell at a glance that these lines are telling them what to do
+       (different look = different job). */
+    .instruction {
+      font-family: 'IM Fell English', serif;
+      font-style: italic;
+      font-size: 28px;
+    }
+
+    /* Red-ish error message */
+    .error { font-size: 22px; color: #ffd0d0; background: rgba(120, 20, 20, 0.85); }
+
+    /* ---- difficulty + config choice buttons ---- */
+    .choice-row { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+
+    .choice-button {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 13px;
+      color: var(--white);
+      background: var(--panel);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      border-radius: 8px;
+      padding: 12px 14px;
+      cursor: pointer;
+    }
+    .choice-button:hover { border-color: var(--gold); }
+    /* The currently selected choice turns gold (a clear break in
+       "similarity" so the selected one stands out). */
+    .choice-button.selected {
+      background: var(--gold);
+      color: var(--gold-dark);
+      border-color: var(--gold);
+    }
+
+    /* ---- main action button (START, Continue, Retry) ---- */
+    .big-button {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 16px;
+      color: var(--gold-dark);
+      background: var(--gold);
+      border: none;
+      border-radius: 10px;
+      padding: 16px 26px;
+      cursor: pointer;
+      margin-top: 6px;
+    }
+    .big-button:hover { filter: brightness(1.08); }
+
+    /* A plain text button (Back to menu) */
+    .text-button {
+      font-family: 'VT323', monospace;
+      font-size: 20px;
+      color: var(--white);
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    /* ---- the scroll on the memorise screen ---- */
+    .scroll {
+      position: relative;
+      width: 340px;
+      /* keep the real shape of the scroll image (537 x 575 pixels) */
+      aspect-ratio: 537 / 575;
+      background: url('images/scroll.png') center / contain no-repeat;
+    }
+    /* This box sits exactly on top of the cream panel in the middle of
+       the scroll, so the path is written on the paper, not the rollers.
+       The percentages came from measuring the scroll image. */
+    .scroll-inner {
+      position: absolute;
+      left: 28.7%;
+      top: 23.3%;
+      width: 42.1%;
+      height: 52.7%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #4a3410;          /* dark brown ink, readable on cream */
+      text-align: center;
+    }
+    .scroll-heading {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 9px;
+      margin-bottom: 10px;
+    }
+    /* the row of symbols the player must remember.
+       flex-wrap lets a long (8-symbol) path wrap onto two lines. */
+    .path-row {
+      font-size: 26px;
+      line-height: 1.2;
+      font-weight: bold;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 2px 6px;
+    }
+
+    /* ---- the arrow pad on the input screen ---- */
+    /* A 3x3 grid makes a plus / compass shape (Gestalt: the four
+       arrows read as ONE control because they are grouped + closed). */
+    .arrow-pad {
+      display: grid;
+      grid-template-columns: repeat(3, 84px);
+      grid-template-rows: repeat(3, 84px);
+      gap: 10px;
+    }
+    .cell-up    { grid-column: 2; grid-row: 1; }
+    .cell-left  { grid-column: 1; grid-row: 2; }
+    .cell-right { grid-column: 3; grid-row: 2; }
+    .cell-down  { grid-column: 2; grid-row: 3; }
+
+    .arrow-button {
+      font-family: 'VT323', monospace;
+      font-size: 44px;
+      color: var(--white);
+      background: var(--panel);
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      border-radius: 12px;
+      cursor: pointer;
+    }
+    .arrow-button:hover { border-color: var(--gold); }
+    /* "pressed" is added for a short moment when a button is used,
+       so the player gets feedback for mouse AND keyboard presses. */
+    .arrow-button:active,
+    .arrow-button.pressed {
+      background: var(--gold);
+      color: var(--gold-dark);
+      border-color: var(--gold);
+    }
+
+    .progress { font-family: 'Press Start 2P', monospace; font-size: 16px; }
+    .hint { font-size: 20px; opacity: 0.85; }
+
+    .result { font-family: 'Press Start 2P', monospace; font-size: 24px; padding: 16px 22px; }
+    .result.win  { color: var(--gold); }
+    .result.fail { color: #ff9a9a; }
+
+    /* The timer pinned to the top-right corner of the screen. */
+    .timer {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 12px;
+      z-index: 10;
+    }
+  </style>
+</head>
+<body>
+  <!-- React draws the whole game inside this empty div -->
+  <div id="root"></div>
+
+  <!-- React, ReactDOM, and Babel (to write JSX in the browser) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.24.7/babel.min.js"></script>
+
+  <script type="text/babel">
+    // pull the two hooks needed out of React
+    const { useState, useEffect } = React;
+
+
+    // game settings, changing these numbers can change the length of the game
+    
+
+    // How many turns the path has for each difficulty.
+    // Harder difficulty = longer path = harder to remember.
+    const PATH_LENGTHS = {
+      easy: 4,
+      medium: 6,
+      hard: 8,
+    };
+
+    // The four possible directions.
+    const ALL_DIRECTIONS = ["up", "right", "down", "left"];
+
+    // How each direction looks when shown as an ARROW...
+    const ARROW_SYMBOL = { up: "\u2191", right: "\u2192", down: "\u2193", left: "\u2190" };
+    // ...and when shown as a COMPASS LETTER (this is our config option).
+    const LETTER_SYMBOL = { up: "N", right: "E", down: "S", left: "W" };
+
+    // Build a random path of the given length, e.g. ["up","left","up","down"].
+    function makeRandomPath(length) {
+      const path = [];
+      for (let i = 0; i < length; i++) {
+        const randomIndex = Math.floor(Math.random() * 4); // 0,1,2 or 3
+        path.push(ALL_DIRECTIONS[randomIndex]);
+      }
+      return path;
+    }
+
+  
+    // SMALL REUSABLE BUTTON for difficulty and config choices, since they look the same and work the same.
+   
+    function ChoiceButton({ label, isSelected, onClick }) {
+      return (
+        <button
+          className={"choice-button" + (isSelected ? " selected" : "")}
+          onClick={onClick}
+        >
+          {label}
+        </button>
+      );
+    }
+
+
+    // THE MAIN GAME
+  
+    function Game() {
+      // ---- All the things the game needs to remember (its "state") ----
+
+      // Which screen are we on? "start", "memorize", "input", or "end".
+      const [screen, setScreen] = useState("start");
+
+      // Which difficulty the player picked ("" means nothing picked yet).
+      const [difficulty, setDifficulty] = useState("");
+
+      // Config option: show the path as "arrows" or "letters".
+      const [pathStyle, setPathStyle] = useState("arrows");
+
+      // Show the "pick a difficulty" error message?
+      const [showError, setShowError] = useState(false);
+
+      // The correct path the player must remember.
+      // This is an array of strings like up down left right and the length depends on the difficulty.
+      const [targetPath, setTargetPath] = useState([]);
+
+      // The path the player is typing in.
+      const [userPath, setUserPath] = useState([]);
+
+      // The final score (how many directions were correct).
+      const [score, setScore] = useState(0);
+
+      // Best score so far this session (resets when the page reloads).
+      const [bestScore, setBestScore] = useState(0);
+
+      // The button that was just pressed (used for the quick highlight).
+      const [lastPressed, setLastPressed] = useState(null);
+
+      // --- TIMER STATE ---
+      // startTime = the exact moment (in milliseconds) the player pressed START.
+      // elapsedSeconds = how many whole seconds have passed since then.
+      const [startTime, setStartTime] = useState(null);
+      const [elapsedSeconds, setElapsedSeconds] = useState(0);
+
+      // Pick the right symbols (arrows or letters) based on the config.
+      const symbols = pathStyle === "arrows" ? ARROW_SYMBOL : LETTER_SYMBOL;
+
+      // 
+   
+
+      // START button on title screen: if difficulty is selected then create a new path and go to the memorise screen with setScreen("memorize" ).
+      function handleStart() {
+        // If no difficulty is selected, show an error and stop.
+        if (difficulty === "") {
+          setShowError(true);
+          return;
+        }
+        // Otherwise build a new random path and go to the memorise screen.
+        const length = PATH_LENGTHS[difficulty];
+        setTargetPath(makeRandomPath(length));
+        setUserPath([]);
+        setShowError(false);
+        // To remember when the round started.
+        setStartTime(Date.now());  // remember when the round started
+        setElapsedSeconds(0);      // reset the timer back to 0
+        setScreen("memorize");
+      }
+
+      // Continue button after reading the scroll.
+      function handleContinue() {
+        setUserPath([]); // make sure we start typing from empty
+        setScreen("input");
+      }
+
+      // Called when the player presses a direction (mouse OR keyboard).
+      function handleDirection(direction) {
+        // Only add a direction if we still have room left in the path.
+        setUserPath(function (previous) {
+          if (previous.length < targetPath.length) {
+            return previous.concat(direction);
+          }
+          return previous;
+        });
+
+        // Briefly highlight the pressed button, then clear it.
+        setLastPressed(direction);
+        setTimeout(function () { setLastPressed(null); }, 200);
+      }
+
+      // Retry button on the end screen: same difficulty, brand new path.
+      function handleRetry() {
+        const length = PATH_LENGTHS[difficulty];
+        setTargetPath(makeRandomPath(length));
+        setUserPath([]);
+        // Restart the timer so retry begins again from 0.
+        setStartTime(Date.now());
+        setElapsedSeconds(0);
+        setScreen("memorize");
+      }
+
+      // Go back to the very first screen.
+      function handleMenu() {
+        setUserPath([]);
+        setShowError(false);
+        setScreen("start");
+      }
+
+      // -------------------------------------------------------
+      // WATCH FOR THE END OF A ROUND
+      // When the player has entered as many directions as the path
+      // length, we score the round and move to the end screen.
+      // -------------------------------------------------------
+      useEffect(function () {
+        const finished =
+          screen === "input" &&
+          targetPath.length > 0 &&
+          userPath.length === targetPath.length;
+
+        if (finished) {
+          // Count how many positions matched the correct path.
+          let correct = 0;
+          for (let i = 0; i < targetPath.length; i++) {
+            if (userPath[i] === targetPath[i]) {
+              correct++;
+            }
+          }
+          setScore(correct);
+          if (correct > bestScore) {
+            setBestScore(correct);
+          }
+          setScreen("end");
+        }
+      }, [userPath, screen, targetPath, bestScore]);
+
+      // -------------------------------------------------------
+      // KEYBOARD CONTROLS (only while on the input screen)
+      // This lets Devon play fast with the arrow keys.
+      // -------------------------------------------------------
+      useEffect(function () {
+        if (screen !== "input") return;
+
+        function onKeyDown(event) {
+          if (event.key === "ArrowUp") handleDirection("up");
+          else if (event.key === "ArrowRight") handleDirection("right");
+          else if (event.key === "ArrowDown") handleDirection("down");
+          else if (event.key === "ArrowLeft") handleDirection("left");
+        }
+
+        window.addEventListener("keydown", onKeyDown);
+        // Remove the listener again when we leave the input screen.
+        return function () {
+          window.removeEventListener("keydown", onKeyDown);
+        };
+      }, [screen, targetPath]);
+
+      // -------------------------------------------------------
+      // TIMER: count up one second at a time while a round is playing.
+      // It runs on the memorize and input screens, and naturally freezes
+      // on the end screen (so the player sees their final round time).
+      // -------------------------------------------------------
+      useEffect(function () {
+        // Only run the clock while actually playing.
+        if (screen !== "memorize" && screen !== "input") return;
+        if (startTime === null) return;
+
+        // setInterval repeats the function inside it every 1000ms (1 second).
+        const timerId = setInterval(function () {
+          // "now" minus "start", turned from milliseconds into whole seconds.
+          setElapsedSeconds(Math.floor((Date.now() - startTime) / 1000));
+        }, 1000);
+
+        // Stop the interval when we leave the screen, so it doesn't pile up.
+        return function () {
+          clearInterval(timerId);
+        };
+      }, [screen, startTime]);
+
+      // Turn the seconds into a nice "0:07" / "1:05" style of text.
+      const timerMinutes = Math.floor(elapsedSeconds / 60);
+      const timerSecondsLeft = elapsedSeconds % 60;
+      const timeText =
+        timerMinutes + ":" + (timerSecondsLeft < 10 ? "0" + timerSecondsLeft : timerSecondsLeft);
+
+      // -------------------------------------------------------
+      // A small helper that draws one arrow button on the pad.
+      // -------------------------------------------------------
+      function arrowButton(direction, cellClass) {
+        const pressedClass = lastPressed === direction ? " pressed" : "";
+        return (
+          <button
+            className={"arrow-button " + cellClass + pressedClass}
+            onClick={function () { handleDirection(direction); }}
+            aria-label={direction}
+          >
+            {symbols[direction]}
+          </button>
+        );
+      }
+
+      // -------------------------------------------------------
+      // WHAT TO SHOW ON THE SCREEN
+      // Each screen is one block below. Only the matching one shows.
+      // -------------------------------------------------------
+      return (
+        <div className="game-screen">
+
+          {/* TIMER in the top-right corner. Hidden on the start menu,
+              appears the moment the round begins. */}
+          {screen !== "start" && (
+            <div className="timer panel">Time {timeText}</div>
+          )}
+
+          {/* ===== BOARD 1: START SCREEN ===== */}
+          {screen === "start" && (
+            <div className="center-column">
+              <div className="panel title">Lost in the Maze</div>
+
+              <div className="panel instruction">Pick your difficulty</div>
+              <div className="choice-row">
+                <ChoiceButton label="EASY"   isSelected={difficulty === "easy"}   onClick={function () { setDifficulty("easy"); }} />
+                <ChoiceButton label="MED"    isSelected={difficulty === "medium"} onClick={function () { setDifficulty("medium"); }} />
+                <ChoiceButton label="HARD"   isSelected={difficulty === "hard"}   onClick={function () { setDifficulty("hard"); }} />
+              </div>
+
+              {/* Config option: how the path is shown */}
+              <div className="panel instruction">Path symbols</div>
+              <div className="choice-row">
+                <ChoiceButton label="ARROWS"  isSelected={pathStyle === "arrows"}  onClick={function () { setPathStyle("arrows"); }} />
+                <ChoiceButton label="N E S W" isSelected={pathStyle === "letters"} onClick={function () { setPathStyle("letters"); }} />
+              </div>
+
+              {/* Error only shows if the player forgot to pick a difficulty */}
+              {showError && (
+                <div className="panel error">Please pick a difficulty first!</div>
+              )}
+
+              <button className="big-button" onClick={handleStart}>START &rarr;</button>
+            </div>
+          )}
+
+          {/* ===== BOARD 2: MEMORISE SCREEN ===== */}
+          {screen === "memorize" && (
+            <div className="center-column">
+              <div className="panel title small-title">Lost in the Maze</div>
+
+              {/* The scroll image with the path written on it */}
+              <div className="scroll">
+                <div className="scroll-inner">
+                  <div className="scroll-heading">The path</div>
+                  <div className="path-row">
+                    {targetPath.map(function (direction, index) {
+                      return <span key={index}>{symbols[direction]} </span>;
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <div className="panel subtitle">Remember the path if you wish to survive</div>
+              <button className="big-button" onClick={handleContinue}>Continue &rarr;</button>
+            </div>
+          )}
+
+          {/* ===== BOARD 3: INPUT SCREEN ===== */}
+          {screen === "input" && (
+            <div className="center-column">
+              <div className="panel title small-title">Lost in the Maze</div>
+              <div className="panel instruction">Use the arrows or your keyboard to repeat the path</div>
+
+              {/* Shows how many of the directions have been entered */}
+              <div className="panel progress">
+                {userPath.length} / {targetPath.length}
+              </div>
+
+              <div className="arrow-pad">
+                {arrowButton("up", "cell-up")}
+                {arrowButton("left", "cell-left")}
+                {arrowButton("right", "cell-right")}
+                {arrowButton("down", "cell-down")}
+              </div>
+            </div>
+          )}
+
+          {/* ===== BOARD 4: END SCREEN ===== */}
+          {screen === "end" && (
+            <div className="center-column">
+              <div className="panel title small-title">Lost in the Maze</div>
+
+              {/* Win if every direction was correct, otherwise fail */}
+              {score === targetPath.length ? (
+                <div className="panel result win">You WIN!</div>
+              ) : (
+                <div className="panel result fail">You FAIL</div>
+              )}
+
+              <div className="panel subtitle">Your score is: {score} / {targetPath.length}</div>
+              <div className="panel subtitle small">Best this session: {bestScore}</div>
+
+              <button className="big-button" onClick={handleRetry}>Click here to retry</button>
+              <button className="text-button" onClick={handleMenu}>Back to menu</button>
+            </div>
+          )}
+
+        </div>
+      );
+    }
+
+    // Draw the game into the empty <div id="root"> from above.
+    ReactDOM.createRoot(document.getElementById("root")).render(<Game />);
+  </script>
+</body>
+</html>
